@@ -11,7 +11,7 @@ function valid(c) {
 // Leitura pública: o catálogo é o que o cliente já vê. Nada sensível passa por aqui.
 export async function GET() {
   const c = await readJson(PATH);
-  return json(c || { products: null }, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=30' });
+  return json(c || { products: null }, 200, { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=10' });
 }
 
 // Escrita: só com sessão válida + verificação de origem.

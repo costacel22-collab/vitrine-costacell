@@ -748,6 +748,22 @@ async function publishNow(){
   toast('Não consegui publicar. Tente de novo.'); admRender();
 }
 
+/* ---- atualização automática do catálogo (clientes veem mudanças sem recarregar) ---- */
+let refreshing = false;
+async function refreshCatalog(){
+  if (refreshing || A.on || isDirty() || document.hidden) return;
+  refreshing = true;
+  try {
+    const r = await fetch('/api/catalog', { cache:'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.products) || !j.settings) return;
+    if (JSON.stringify({ settings:j.settings, products:j.products }) === PUB) return;
+    DB.settings = j.settings; DB.products = j.products; PUB = snap();
+    renderStore(); renderCats(); render();
+  } catch(_){} finally { refreshing = false; }
+}
+
 /* ---- eventos do painel ---- */
 function bindAdmin(){
   const adm = $('#adm');
@@ -910,5 +926,7 @@ function fromHash(){
   bindStore(); bindAdmin();
   renderStore(); renderCats(); render();
   setInterval(renderStore, 60000);
+  setInterval(refreshCatalog, 15000);
+  document.addEventListener('visibilitychange', refreshCatalog); addEventListener('focus', refreshCatalog);
   if (location.hash === '#admin') openAdmin(); else fromHash();
 })();
