@@ -432,6 +432,7 @@ function admChrome(){
 }
 function admRender(){
   if (!A.authed) return showLogin();
+  const keepY = $('#adm').scrollTop, viewKey = A.edit ? 'edit' : A.tab;
   const body = A.edit ? editorHTML() : A.tab === 'home' ? homeHTML() : A.tab === 'products' ? productsHTML() : A.tab === 'import' ? importHTML() : settingsHTML();
   admShell(`
     <div class="adm-top">
@@ -441,7 +442,8 @@ function admRender(){
     </div>
     <div id="admMain">${body}</div>
     ${A.edit ? '' : `<nav class="adm-nav" aria-label="Seções do painel">${TABS.map(t => `<button data-adm="tab" data-t="${t[0]}" ${A.tab===t[0]?'aria-current="page"':''}>${ic(t[2])}${t[1]}</button>`).join('')}</nav>`}`);
-  $('#adm').scrollTop = 0;
+  // mantém a posição ao atualizar a mesma tela (excluir, confirmar...); volta ao topo só ao trocar de tela
+  $('#adm').scrollTop = viewKey === A.viewKey ? keepY : 0; A.viewKey = viewKey;
 }
 const publishBox = () => isDirty() ? `
   <div class="a-card" style="border-color:var(--accent)">
