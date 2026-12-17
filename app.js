@@ -143,7 +143,7 @@ ${side}${body}
 }
 const art = (p, c) => {
   const u = safeUrl(c.img);
-  if (u) return `<img src="${esc(u)}" alt="${esc(p.name)} ${esc(c.name)}" loading="lazy">`;
+  if (u) return `<img referrerpolicy="no-referrer" src="${esc(u)}" alt="${esc(p.name)} ${esc(c.name)}" loading="lazy">`;
   return p.cat === 'iphone' ? phoneSVG(c.hex, p.kind) : watchSVG(c, p.kind);
 };
 
@@ -559,8 +559,9 @@ function editorHTML(){
       <div class="photo-row">
         <span class="ph-th">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="">` : ic('box')}</span>
         <label class="sec-b ph-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-up="${i}" hidden>${ic('upload')}${safeUrl(c.img) ? 'Trocar foto' : 'Enviar foto'}</label>
-        ${safeUrl(c.img) ? `<button class="xbtn" data-adm="delimg" data-i="${i}" aria-label="Remover foto da cor ${i+1}">${ic('close')}</button>` : ''}
-      </div>`).join('')}
+        ${safeUrl(c.img) ? `<button class="sec-b" data-adm="imgall" data-i="${i}" style="height:46px;padding:0 12px;font-size:13px">Usar em todas</button><button class="xbtn" data-adm="delimg" data-i="${i}" aria-label="Remover foto da cor ${i+1}">${ic('close')}</button>` : ''}
+      </div>
+      <input class="in" data-p="colors.${i}.img" value="${esc(c.img || '')}" placeholder="ou cole o link da foto (https://...)" aria-label="Link da foto da cor ${i+1}" style="margin-top:-2px">`).join('')}
     <button class="sec-b" data-adm="addc">${ic('plus')}Adicionar cor</button>
   </div>
   <div class="a-card">
@@ -585,6 +586,7 @@ function saveProduct(){
   E.name = (E.name || '').trim();
   if (!E.name) return fail('Informe o nome do produto.');
   E.colors = E.colors.filter(c => (c.name || '').trim()).map(c => ({ name:c.name.trim(), hex:safeHex(c.hex), ...(E.cat !== 'iphone' && c.band ? { band:safeHex(c.band) } : {}), ...(safeUrl(c.img) ? { img:c.img.trim() } : {}) }));
+  E.colors.sort((a, b) => (b.img ? 1 : 0) - (a.img ? 1 : 0));   // cores com foto vêm primeiro (viram a imagem principal)
   if (!E.colors.length) return fail('Cadastre pelo menos uma cor.');
   E.options = E.options.filter(o => (o.label || '').trim() || o.price).map(o => ({ label:(o.label || '').trim(), price:Math.round(o.price * 100) / 100 }));
   if (!E.options.length || E.options.some(o => !o.label || !(o.price > 0))) return fail('Cada opção precisa de nome e preço maior que zero.');
@@ -858,6 +860,7 @@ function bindAdmin(){
     else if (a === 'saveprod'){ saveProduct(); }
     else if (a === 'addc'){ A.edit.p.colors.push({ name:'', hex:'#bdbfc5' }); admRender(); }
     else if (a === 'delimg'){ delete A.edit.p.colors[+b.dataset.i].img; admRender(); }
+    else if (a === 'imgall'){ const u = A.edit.p.colors[+b.dataset.i].img; A.edit.p.colors.forEach(k => { if (!k.img) k.img = u; }); admRender(); toast('Foto aplicada às outras cores.'); }
     else if (a === 'delc'){ if (A.edit.p.colors.length > 1){ A.edit.p.colors.splice(+b.dataset.i, 1); admRender(); } }
     else if (a === 'addo'){ A.edit.p.options.push({ label:'', price:0 }); admRender(); }
     else if (a === 'delo'){ if (A.edit.p.options.length > 1){ A.edit.p.options.splice(+b.dataset.i, 1); admRender(); } }
@@ -901,8 +904,10 @@ function closeAdmin(){
 /* ============ EVENTOS DA VITRINE ============ */
 function renderCats(){
   $('#cats').innerHTML = CATS.map(c => {
-    const p = shown().find(x => x.cat === c.id); if (!p) return '';
-    return `<button class="cat" data-cat="${c.id}" aria-pressed="${S.cat===c.id}"><span class="bub">${art(p, p.colors[0])}</span>${c.label}</button>`;
+    const withPhoto = shown().find(x => x.cat === c.id && x.colors.some(k => safeUrl(k.img)));
+    const p = withPhoto || shown().find(x => x.cat === c.id); if (!p) return '';
+    const col = p.colors.find(k => safeUrl(k.img)) || p.colors[0];
+    return `<button class="cat" data-cat="${c.id}" aria-pressed="${S.cat===c.id}"><span class="bub">${art(p, col)}</span>${c.label}</button>`;
   }).join('');
 }
 function bindStore(){
