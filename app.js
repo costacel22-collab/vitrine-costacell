@@ -1,7 +1,12 @@
 /* ============ DADOS ============ */
+const FEES_REV = 2, DEFAULT_FEES = [3.20, 4.55, 5.49, 6.50, 7.50, 8.49, 9.14, 10.16, 11.10, 12.26, 13.34, 14.34, 15.43, 16.50, 17.60, 18.71, 19.85, 21.20];
+function normalizeCatalog(j){
+  if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
+  return j;
+}
 async function bootData(){
-  try { const r = await fetch('/api/catalog', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j && Array.isArray(j.products) && j.settings) return j; } } catch(_){}
-  return await (await fetch('/catalog.seed.json')).json();
+  try { const r = await fetch('/api/catalog', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j && Array.isArray(j.products) && j.settings) return normalizeCatalog(j); } } catch(_){}
+  return normalizeCatalog(await (await fetch('/catalog.seed.json')).json());
 }
 const SEED = await bootData();
 let DB = { settings: JSON.parse(JSON.stringify(SEED.settings)), products: JSON.parse(JSON.stringify(SEED.products)) };
@@ -60,7 +65,7 @@ const safeHex = h => /^#[0-9a-f]{6}$/i.test(h || '') ? h : '#bdbfc5';
 const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
 const BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
 const money = v => BRL.format(v).replace(/ /g, ' ');
-const withFee = (price, n) => price / (1 - FEES()[n-1] / 100);
+const withFee = (price, n) => price * (1 + FEES()[n-1] / 100);   // taxa aplicada sobre o valor inicial do aparelho
 const perInst = (price, n) => withFee(price, n) / n;
 const minPrice = p => Math.min(...p.options.map(o => o.price));
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -751,12 +756,12 @@ async function publishNow(){
 /* ---- atualização automática do catálogo (clientes veem mudanças sem recarregar) ---- */
 let refreshing = false;
 async function refreshCatalog(){
-  if (refreshing || A.on || isDirty() || document.hidden) return;
+  if (refreshing || A.on || (A.authed && isDirty()) || document.hidden) return;
   refreshing = true;
   try {
     const r = await fetch('/api/catalog', { cache:'no-store' });
     if (!r.ok) return;
-    const j = await r.json();
+    const j = normalizeCatalog(await r.json());
     if (!j || !Array.isArray(j.products) || !j.settings) return;
     if (JSON.stringify({ settings:j.settings, products:j.products }) === PUB) return;
     DB.settings = j.settings; DB.products = j.products; PUB = snap();
