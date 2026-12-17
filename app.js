@@ -1,6 +1,12 @@
 /* ============ DADOS ============ */
 const FEES_REV = 2, DEFAULT_FEES = [3.20, 4.55, 5.49, 6.50, 7.50, 8.49, 9.14, 10.16, 11.10, 12.26, 13.34, 14.34, 15.43, 16.50, 17.60, 18.71, 19.85, 21.20];
+// fotos de teste (ilustrativas) para iPhone 17 Pro e 17 Pro Max, por cor
+const TEST_PHOTOS = { azul:'/img/17-pro-azul.jpg', laranja:'/img/17-pro-laranja.jpg' };
 function normalizeCatalog(j){
+  if (j && Array.isArray(j.products)) j.products.forEach(p => {
+    if (!/^iphone-17-pro(-max)?$/.test(p.id || '')) return;
+    (p.colors || []).forEach(c => { if (c.img) return; const n = String(c.name || '').toLowerCase(); for (const k in TEST_PHOTOS) if (n.includes(k)) c.img = TEST_PHOTOS[k]; });
+  });
   if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
   return j;
 }
@@ -62,7 +68,7 @@ const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidde
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeHex = h => /^#[0-9a-f]{6}$/i.test(h || '') ? h : '#bdbfc5';
-const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+const safeUrl = u => /^https:\/\//i.test(u || '') || /^\/img\/[\w.-]+$/.test(u || '') ? u : '';
 const BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
 const money = v => BRL.format(v).replace(/ /g, ' ');
 const withFee = (price, n) => price * (1 + FEES()[n-1] / 100);   // taxa aplicada sobre o valor inicial do aparelho
