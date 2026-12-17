@@ -3,12 +3,17 @@ const FEES_REV = 2, DEFAULT_FEES = [3.20, 4.55, 5.49, 6.50, 7.50, 8.49, 9.14, 10
 // fotos de teste (ilustrativas) para iPhone 17 Pro e 17 Pro Max, aplicadas uma única vez
 const TEST_PHOTOS = { azul:'/img/17-pro-azul.jpg', laranja:'/img/17-pro-laranja.jpg' };
 function normalizeCatalog(j){
-  if (j && Array.isArray(j.products) && j.settings && (j.settings.testPhotosRev || 0) < 1){
-    j.products.forEach(p => {
+  if (j && Array.isArray(j.products) && j.settings){
+    const rev = j.settings.testPhotosRev || 0;
+    if (rev < 1) j.products.forEach(p => {
       if (!/^iphone-17-pro(-max)?(-seminovo)?$/.test(p.id || '')) return;
       (p.colors || []).forEach(c => { if (c.img) return; const n = String(c.name || '').toLowerCase(); for (const k in TEST_PHOTOS) if (n.includes(k)) c.img = TEST_PHOTOS[k]; });
     });
-    j.settings.testPhotosRev = 1;
+    if (rev < 2) j.products.forEach(p => {
+      if (!/^iphone-16-pro-max(-seminovo)?$/.test(p.id || '')) return;
+      (p.colors || []).forEach(c => { if (!c.img) c.img = '/img/16-pro-max.jpg'; });
+    });
+    j.settings.testPhotosRev = 2;
   }
   if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
   return j;
