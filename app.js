@@ -1,12 +1,15 @@
 /* ============ DADOS ============ */
 const FEES_REV = 2, DEFAULT_FEES = [3.20, 4.55, 5.49, 6.50, 7.50, 8.49, 9.14, 10.16, 11.10, 12.26, 13.34, 14.34, 15.43, 16.50, 17.60, 18.71, 19.85, 21.20];
-// fotos de teste (ilustrativas) para iPhone 17 Pro e 17 Pro Max, por cor
+// fotos de teste (ilustrativas) para iPhone 17 Pro e 17 Pro Max, aplicadas uma única vez
 const TEST_PHOTOS = { azul:'/img/17-pro-azul.jpg', laranja:'/img/17-pro-laranja.jpg' };
 function normalizeCatalog(j){
-  if (j && Array.isArray(j.products)) j.products.forEach(p => {
-    if (!/^iphone-17-pro(-max)?$/.test(p.id || '')) return;
-    (p.colors || []).forEach(c => { if (c.img) return; const n = String(c.name || '').toLowerCase(); for (const k in TEST_PHOTOS) if (n.includes(k)) c.img = TEST_PHOTOS[k]; });
-  });
+  if (j && Array.isArray(j.products) && j.settings && (j.settings.testPhotosRev || 0) < 1){
+    j.products.forEach(p => {
+      if (!/^iphone-17-pro(-max)?(-seminovo)?$/.test(p.id || '')) return;
+      (p.colors || []).forEach(c => { if (c.img) return; const n = String(c.name || '').toLowerCase(); for (const k in TEST_PHOTOS) if (n.includes(k)) c.img = TEST_PHOTOS[k]; });
+    });
+    j.settings.testPhotosRev = 1;
+  }
   if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
   return j;
 }
@@ -68,7 +71,7 @@ const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidde
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeHex = h => /^#[0-9a-f]{6}$/i.test(h || '') ? h : '#bdbfc5';
-const safeUrl = u => /^https:\/\//i.test(u || '') || /^\/img\/[\w.-]+$/.test(u || '') ? u : '';
+const safeUrl = u => /^https:\/\//i.test(u || '') || /^\/img\/[\w.-]+$/.test(u || '') || /^\/api\/photo\?f=[a-f0-9]{16}\.(jpg|png|webp)$/.test(u || '') ? u : '';
 const BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
 const money = v => BRL.format(v).replace(/ /g, ' ');
 const withFee = (price, n) => price * (1 + FEES()[n-1] / 100);   // taxa aplicada sobre o valor inicial do aparelho
@@ -553,7 +556,11 @@ function editorHTML(){
         ${w ? `<input type="color" data-p="colors.${i}.band" value="${safeHex(c.band || c.hex)}" aria-label="Cor da pulseira ${i+1}" title="Pulseira">` : ''}
         <button class="xbtn" data-adm="delc" data-i="${i}" aria-label="Remover cor ${i+1}">${ic('close')}</button>
       </div>
-      <input class="in" data-p="colors.${i}.img" value="${esc(c.img || '')}" placeholder="Foto desta cor: link https:// (opcional)" aria-label="Link da foto da cor ${i+1}" style="margin-top:-6px">`).join('')}
+      <div class="photo-row">
+        <span class="ph-th">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="">` : ic('box')}</span>
+        <label class="sec-b ph-up"><input type="file" accept="image/jpeg,image/png,image/webp" data-up="${i}" hidden>${ic('upload')}${safeUrl(c.img) ? 'Trocar foto' : 'Enviar foto'}</label>
+        ${safeUrl(c.img) ? `<button class="xbtn" data-adm="delimg" data-i="${i}" aria-label="Remover foto da cor ${i+1}">${ic('close')}</button>` : ''}
+      </div>`).join('')}
     <button class="sec-b" data-adm="addc">${ic('plus')}Adicionar cor</button>
   </div>
   <div class="a-card">
@@ -775,9 +782,37 @@ async function refreshCatalog(){
   } catch(_){} finally { refreshing = false; }
 }
 
+/* ---- envio de fotos pelo painel ---- */
+async function shrinkImage(file, max = 1100){
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(bmp, 0, 0, w, h);
+  return await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.88));
+}
+async function onPhotoPick(e){
+  const inp = e.target;
+  if (!inp || !inp.dataset || inp.dataset.up === undefined || !A.edit) return;
+  const i = +inp.dataset.up, file = inp.files && inp.files[0];
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return toast('Use uma imagem JPG, PNG ou WebP.');
+  toast('Enviando foto…');
+  try {
+    const blob = await shrinkImage(file);
+    const r = await fetch('/api/upload', { method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'image/jpeg', 'X-Requested-With':'costacell' }, body: blob });
+    let d = {}; try { d = await r.json(); } catch(_){}
+    if (r.status === 401){ A.authed = false; return showLogin('Sua sessão expirou. Entre de novo.'); }
+    if (!r.ok || !d.url) return toast(d.error || 'Não consegui enviar a foto.');
+    A.edit.p.colors[i].img = d.url; admRender(); toast('Foto enviada. Salve o produto e publique.');
+  } catch(_){ toast('Não consegui enviar a foto.'); }
+}
+
+
 /* ---- eventos do painel ---- */
 function bindAdmin(){
   const adm = $('#adm');
+  adm.addEventListener('change', onPhotoPick);
   adm.addEventListener('submit', e => { if (e.target.id === 'loginForm'){ e.preventDefault(); submitLogin(); } });
   adm.addEventListener('input', e => {
     const t = e.target;
@@ -822,6 +857,7 @@ function bindAdmin(){
     else if (a === 'cancel'){ A.edit = null; admRender(); }
     else if (a === 'saveprod'){ saveProduct(); }
     else if (a === 'addc'){ A.edit.p.colors.push({ name:'', hex:'#bdbfc5' }); admRender(); }
+    else if (a === 'delimg'){ delete A.edit.p.colors[+b.dataset.i].img; admRender(); }
     else if (a === 'delc'){ if (A.edit.p.colors.length > 1){ A.edit.p.colors.splice(+b.dataset.i, 1); admRender(); } }
     else if (a === 'addo'){ A.edit.p.options.push({ label:'', price:0 }); admRender(); }
     else if (a === 'delo'){ if (A.edit.p.options.length > 1){ A.edit.p.options.splice(+b.dataset.i, 1); admRender(); } }

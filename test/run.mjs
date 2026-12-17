@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { setStore } from '../api/_lib.js';
 const mem = new Map();
 setStore({ async read(p){ return mem.has(p) ? mem.get(p) : null; },
-  async write(p,t,ow){ if(!ow && mem.has(p)) throw new Error('exists'); mem.set(p,t); } });
+  async write(p,t,ow){ if(!ow && mem.has(p)) throw new Error('exists'); mem.set(p,t); },
+  async readBin(p){ return mem.has(p)?mem.get(p):null; }, async writeBin(p,b){ if(mem.has(p)) throw new Error('exists'); mem.set(p,b); } });
 process.env.SETUP_CODE = 'codigo-de-teste-123';
 const A = await import('../api/auth.js'), C = await import('../api/catalog.js');
 const H = { host:'loja.test', origin:'https://loja.test', 'x-requested-with':'costacell', 'content-type':'application/json' };
@@ -42,3 +43,22 @@ r = await A.POST(req('POST',{action:'change',user:'dono',current:'Senha-Forte-12
 r = await C.PUT(req('PUT',cat,{cookie})); assert.equal(r.status,401);
 r = await C.PUT(req('PUT',cat,{cookie:ck(r=await A.POST(req('POST',{action:'login',user:'dono',password:'Outra-Senha-456'})))})); assert.equal(r.status,200);
 console.log('TODOS OS TESTES PASSARAM');
+// ---- fotos ----
+{
+  const U = await import('../api/upload.js'), P = await import('../api/photo.js');
+  const jpg = Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]), Buffer.alloc(100, 1)]);
+  const up = (body, h={}) => new Request('https://loja.test/api/upload', { method:'POST', headers:{...H,...h,'content-type':'image/jpeg'}, body });
+  const login = await A.POST(req('POST',{action:'login',user:'dono',password:'Outra-Senha-456'}));
+  mem.set('private/attempts.json', JSON.stringify({fails:0,until:0}));
+  const cookie2 = ck(await A.POST(req('POST',{action:'login',user:'dono',password:'Outra-Senha-456'})));
+  assert.equal((await U.POST(up(jpg))).status, 401);                                   // sem login
+  assert.equal((await U.POST(up(jpg,{cookie:cookie2,origin:'https://evil.test'}))).status, 403);
+  assert.equal((await U.POST(up(Buffer.from('<script>alert(1)</script>'.repeat(10)),{cookie:cookie2}))).status, 415); // não é imagem
+  assert.equal((await U.POST(up(Buffer.concat([jpg,Buffer.alloc(1_600_000)]),{cookie:cookie2}))).status, 413);
+  const ok = await U.POST(up(jpg,{cookie:cookie2})); assert.equal(ok.status, 200);
+  const { url } = await ok.json(); assert.match(url, /^\/api\/photo\?f=[a-f0-9]{16}\.jpg$/);
+  const g = await P.GET(new Request('https://loja.test'+url)); assert.equal(g.status, 200); assert.equal(g.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await P.GET(new Request('https://loja.test/api/photo?f=../private/auth.json'))).status, 404);   // sem path traversal
+  assert.equal((await P.GET(new Request('https://loja.test/api/photo?f=0000000000000000.jpg'))).status, 404);
+  console.log('TESTES DE FOTO PASSARAM');
+}

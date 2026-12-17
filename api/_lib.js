@@ -19,6 +19,14 @@ async function blob() {
       if (!r || !r.stream) return null;
       return await new Response(r.stream).text();
     },
+    async readBin(path) {
+      const r = await get(path, { access: 'private' });
+      if (!r || !r.stream) return null;
+      return Buffer.from(await new Response(r.stream).arrayBuffer());
+    },
+    async writeBin(path, buf, type) {
+      await put(path, buf, { access: 'private', allowOverwrite: false, addRandomSuffix: false, contentType: type });
+    },
     // overwrite=false: falha se já existir (impede corrida no cadastro inicial)
     async write(path, text, overwrite) {
       await put(path, text, { access: 'private', allowOverwrite: !!overwrite, addRandomSuffix: false, contentType: 'application/json' });
@@ -26,6 +34,8 @@ async function blob() {
   };
   return store;
 }
+export async function readBin(path) { return await (await blob()).readBin(path); }
+export async function writeBin(path, buf, type) { return await (await blob()).writeBin(path, buf, type); }
 export async function readJson(path) {
   const t = await (await blob()).read(path);
   return t ? JSON.parse(t) : null;
