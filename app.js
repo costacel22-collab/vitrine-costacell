@@ -1,39 +1,15 @@
 /* ============ DADOS ============ */
 const FEES_REV = 2, DEFAULT_FEES = [3.20, 4.55, 5.49, 6.50, 7.50, 8.49, 9.14, 10.16, 11.10, 12.26, 13.34, 14.34, 15.43, 16.50, 17.60, 18.71, 19.85, 21.20];
-// fotos de teste (ilustrativas) para iPhone 17 Pro e 17 Pro Max, aplicadas uma única vez
-const TEST_PHOTOS = { azul:'/img/17-pro-azul.jpg', laranja:'/img/17-pro-laranja.jpg' };
-// fotos livres (Wikimedia Commons, CC BY-SA 4.0) usadas como ilustração
-const WIKI = {
-  i15: 'https://commons.wikimedia.org/wiki/Special:FilePath/IPhone_15_pro.png?width=900',
-  ultra: 'https://commons.wikimedia.org/wiki/Special:FilePath/Apple_Watch_Ultra_-_4.jpg?width=900'
-};
-const CREDITS = [
-  [WIKI.i15, 'iPhone 15 Pro: Ka Kit Pang'],
-  [WIKI.ultra, 'Apple Watch Ultra: KKPCW (Kyu3)']
-];
-function renderCredits(){
-  const used = CREDITS.filter(([u]) => DB.products.some(p => (p.colors || []).some(c => c.img === u))).map(x => x[1]);
-  let el = document.getElementById('credits');
-  if (!used.length){ if (el) el.remove(); return; }
-  if (!el){ el = document.createElement('p'); el.id = 'credits'; el.style.cssText = 'font-size:12px;color:var(--muted);margin:10px 0 0;text-align:center;line-height:1.5'; const f = document.querySelector('footer.foot'); if (f) f.appendChild(el); else return; }
-  el.innerHTML = 'Fotos ilustrativas: ' + used.map(esc).join(' · ') + ' · <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener" style="color:inherit">CC BY-SA 4.0</a>, via Wikimedia Commons.';
-}
+// fotos ilustrativas por modelo (uma imagem para todas as cores), aplicadas uma única vez (rev 4)
+const MODEL_PHOTOS = 1;
 function normalizeCatalog(j){
   if (j && Array.isArray(j.products) && j.settings){
     const rev = j.settings.testPhotosRev || 0;
-    if (rev < 1) j.products.forEach(p => {
-      if (!/^iphone-17-pro(-max)?(-seminovo)?$/.test(p.id || '')) return;
-      (p.colors || []).forEach(c => { if (c.img) return; const n = String(c.name || '').toLowerCase(); for (const k in TEST_PHOTOS) if (n.includes(k)) c.img = TEST_PHOTOS[k]; });
+    if (rev < 4) j.products.forEach(p => {
+      const m = /^iphone-(\d+(?:-(?:pro-max|pro|plus))?)(?:-seminovo)?$/.exec(p.id || '');
+      if (m) (p.colors || []).forEach(c => { c.img = '/img/m-' + m[1] + '.jpg'; });
     });
-    if (rev < 2) j.products.forEach(p => {
-      if (!/^iphone-16-pro-max(-seminovo)?$/.test(p.id || '')) return;
-      (p.colors || []).forEach(c => { if (!c.img) c.img = '/img/16-pro-max.jpg'; });
-    });
-    if (rev < 3) j.products.forEach(p => {
-      const url = /^iphone-15-pro(-seminovo)?$/.test(p.id || '') ? WIKI.i15 : /^apple-watch-ultra/.test(p.id || '') ? WIKI.ultra : '';
-      if (url) (p.colors || []).forEach(c => { if (!c.img) c.img = url; });
-    });
-    j.settings.testPhotosRev = 3;
+    j.settings.testPhotosRev = 4;
   }
   if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
   return j;
@@ -245,7 +221,6 @@ function cardHTML(p){
 }
 
 function render(){
-  setTimeout(renderCredits, 0);
   const list = visible();
   $('#count').textContent = `Exibindo ${list.length} ${list.length===1?'produto':'produtos'}`;
   const g = $('#grid');
