@@ -274,11 +274,11 @@ function renderStore(){
 }
 
 /* ============ DETALHE ============ */
-const D = { p:null, ci:0, oi:0, opener:null, key:null };
+const D = { p:null, ci:0, oi:0, pay:0, opener:null, key:null };   // pay: 0 = Pix à vista, n = cartão em n vezes
 
 function openProduct(id, ci = 0, oi = 0, opener = null){
   const p = shown().find(x => x.id === id); if (!p) return;
-  Object.assign(D, { p, ci, oi, key:null });
+  Object.assign(D, { p, ci, oi, pay:0, key:null });
   if (opener) D.opener = opener;
   renderDetail();
   $('#ov').hidden = false; document.body.classList.add('lock');
@@ -288,9 +288,13 @@ function openProduct(id, ci = 0, oi = 0, opener = null){
 }
 function renderDetail(){
   const { p, ci, oi } = D, c = p.colors[ci], o = p.options[oi], N = NN(), sold = p.status === 'esgotado';
+  const pay = Math.min(D.pay | 0, N);
+  const payTxt = pay ? `${pay}x de ${money(perInst(o.price,pay))} no cartão (total ${money(withFee(o.price,pay))})` : `à vista no Pix (${money(o.price)})`;
   const msg = sold
     ? `Olá! Vi que o ${p.name} ${o.label} ${c.name} (${p.cond}) está esgotado. Podem me avisar quando chegar?`
-    : `Olá! Tenho interesse no ${p.name} ${o.label} ${c.name} (${p.cond}) por ${money(o.price)}. Ainda está disponível?`;
+    : `Olá! Tenho interesse no ${p.name} ${o.label} ${c.name} (${p.cond}) por ${money(o.price)}.\nForma de pagamento: ${payTxt}.\nAinda está disponível?`;
+  let payOpts = `<option value="0"${pay===0?' selected':''}>Pix à vista · ${money(o.price)}</option>`;
+  for (let n = 1; n <= N; n++) payOpts += `<option value="${n}"${pay===n?' selected':''}>Cartão ${n}x de ${money(perInst(o.price,n))}</option>`;
   $('#sheetBody').innerHTML = `<div class="detail">
   <div class="d-media"><div class="d-art">${art(p,c)}</div><div class="d-cname">${esc(c.name)}</div></div>
   <div class="d-info">
@@ -303,6 +307,9 @@ function renderDetail(){
       <div class="d-sw">${p.colors.map((x,i)=>`<button class="sw" style="--c:${safeHex(x.hex)}" data-c="${i}" data-k="c${i}" aria-pressed="${i===ci}" aria-label="Cor ${esc(x.name)}" title="${esc(x.name)}"></button>`).join('')}</div></div>
     <div class="field"><span class="lbl">${esc(p.optLabel)}</span>
       <div class="opts">${p.options.map((x,i)=>`<button class="opt" data-o="${i}" data-k="o${i}" aria-pressed="${i===oi}"><b>${esc(x.label)}</b><span>${money(x.price)}</span></button>`).join('')}</div></div>
+    ${sold ? '' : `<div class="field"><label class="lbl" for="paySel">Forma de pagamento</label>
+      <select id="paySel" class="paysel" data-pay data-k="pay">${payOpts}</select>
+      <p class="paysum">${pay ? `Total no cartão: <b>${money(withFee(o.price,pay))}</b> em ${pay}x` : `Pagando no Pix você leva por <b>${money(o.price)}</b>`} · seu pedido já vai para o WhatsApp com essa opção.</p></div>`}
     ${p.notes ? `<p class="notes">${esc(p.notes)}</p>` : ''}
     <ul class="perks">
       <li>${ic('shield')}${esc(p.warranty)}</li>
@@ -929,6 +936,7 @@ function bindStore(){
     else if (o){ D.oi = +o.dataset.o; D.key = o.dataset.k; renderDetail(); }
     else if (e.target.closest('[data-sim]')) openSim();
   });
+  $('#sheetBody').addEventListener('change', e => { const t = e.target.closest('[data-pay]'); if (t){ D.pay = +t.value || 0; D.key = 'pay'; renderDetail(); } });
   $('#ov').addEventListener('click', e => { if (e.target.id === 'ov' || e.target.closest('[data-close]')) closeProduct(); });
   $('#simOv').addEventListener('click', e => { if (e.target.id === 'simOv' || e.target.closest('[data-close-sim]')) closeSim(); });
   document.addEventListener('keydown', e => {
