@@ -268,7 +268,6 @@ function renderStore(){
   }).join('');
   const st = openStatus(), chip = $('#openChip');
   chip.className = 'open-chip' + (st.on ? ' on' : ''); chip.querySelector('span').textContent = st.text;
-  $('#demo').hidden = !s.demo;
   $('#installBtn').innerHTML = ic('phone') + 'Adicionar atalho na tela inicial';
   if ($('#admLink')) $('#admLink').innerHTML = ic('lock') + 'Área da loja';
 }
@@ -736,7 +735,6 @@ function settingsHTML(){
     ${F('s-name', 'Nome da loja', 'name')}${F('s-tag', 'Frase de apresentação', 'tagline')}
     ${F('s-addr', 'Endereço (rua e número, bairro)', 'address')}${F('s-city', 'Cidade e estado', 'city')}
     <div class="g2">${F('s-wa', 'WhatsApp (só números com DDI e DDD)', 'whatsapp', 'inputmode="numeric"')}${F('s-ig', 'Instagram (sem @)', 'instagram')}</div>
-    <label style="display:flex;gap:12px;align-items:center;font-size:15px"><input type="checkbox" id="s-demo" data-sb="demo" ${s.demo?'checked':''} style="width:22px;height:22px"> Mostrar aviso de “produtos de exemplo” na vitrine</label>
   </div>
   <div class="a-card"><h3>Cor de destaque</h3>
     <div class="acc" role="group" aria-label="Cor de destaque">${AC.map(c => `<button style="--c:${c}" data-adm="accent" data-c="${c}" aria-pressed="${s.accent===c}" aria-label="Cor ${c}"></button>`).join('')}</div>
