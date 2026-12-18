@@ -9,6 +9,19 @@ function normalizeCatalog(j){
       const m = /^iphone-(\d+(?:-(?:pro-max|pro|plus))?)(?:-seminovo)?$/.exec(p.id || '');
       if (m) (p.colors || []).forEach(c => { c.img = '/img/m-' + m[1] + '.jpg'; });
     });
+    // tabela de preços de 16/12/2026 (aplicada uma única vez; depois vale o que for editado no painel)
+    if ((j.settings.pricesRev || 0) < 1){
+      const PR = { '12':{'128GB':1999}, '12-pro':{'128GB':2319}, '13':{'128GB':2349}, '13-pro':{'128GB':2979}, '13-pro-max':{'128GB':3169,'256GB':3549},
+        '14':{'128GB':2519}, '14-plus':{'128GB':2619}, '14-pro':{'128GB':3399,'256GB':3419}, '14-pro-max':{'128GB':3679,'256GB':3909,'512GB':4219},
+        '15':{'128GB':3259}, '15-pro':{'128GB':3909,'256GB':4139}, '15-pro-max':{'256GB':4499},
+        '16':{'128GB':4299}, '16-plus':{'128GB':4329}, '16-pro':{'128GB':4849,'256GB':4999}, '16-pro-max':{'256GB':5599},
+        '17-pro':{'256GB':6949}, '17-pro-max':{'256GB':7349} };
+      j.products.forEach(p => {
+        const m = /^iphone-(\d+(?:-(?:pro-max|pro|plus))?)-seminovo$/.exec(p.id || ''), t = m && PR[m[1]];
+        if (t) (p.options || []).forEach(o => { if (t[o.label] != null) o.price = t[o.label]; });
+      });
+      j.settings.pricesRev = 1;
+    }
     j.settings.testPhotosRev = 4;
   }
   if (j && j.settings && (j.settings.feesRev || 0) < FEES_REV){ j.settings.fees = DEFAULT_FEES.slice(); j.settings.feesRev = FEES_REV; }
